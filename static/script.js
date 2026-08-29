@@ -24,13 +24,50 @@ function clearFieldErrors(form) {
   form.querySelectorAll(".field-error").forEach((el) => (el.textContent = ""));
 }
 
+const FIELD_LABELS = { name: "Name", dob: "Date of birth", city: "City" };
+
+/**
+ * Translates a raw Pydantic/FastAPI error object into plain user-facing
+ * copy. Falls back to the raw message for anything unmapped, so a genuinely
+ * new error is still visible rather than silently swallowed (found during
+ * /qa: users were seeing "Value error, name must not be empty" and "Input
+ * should be a valid date or datetime, input is too short" verbatim).
+ */
+function humanizeFieldError(field, err) {
+  const label = FIELD_LABELS[field] || field;
+
+  if (err.type === "missing") return `${label} is required.`;
+  if (err.type === "extra_forbidden") return `${label} cannot be set here.`;
+
+  if (err.msg.startsWith("Value error, ")) {
+    // Pydantic v2 prefixes custom ValueError messages this way. Our own
+    // validators always start their message with the raw field name
+    // (e.g. "name must not be empty") -- swap that prefix for the
+    // human-readable label instead of showing the raw field name.
+    let stripped = err.msg.slice("Value error, ".length);
+    if (stripped.startsWith(`${field} `)) {
+      stripped = label + stripped.slice(field.length);
+    }
+    return stripped.charAt(0).toUpperCase() + stripped.slice(1) + ".";
+  }
+
+  if (field === "dob") {
+    // Pydantic's built-in date-parsing error ("Input should be a valid
+    // date or datetime, input is too short") for an empty/malformed date
+    // -- happens before our custom validator ever runs.
+    return "Date of birth must be a valid date in the past.";
+  }
+
+  return err.msg;
+}
+
 function showFieldErrors(form, detail) {
   // FastAPI's default 422 shape: {"detail": [{"loc": ["body","dob"], "msg": "...", ...}]}
   detail.forEach((err) => {
     const field = err.loc[err.loc.length - 1];
     const target = form.querySelector(`[data-error-for="${field}"]`);
     if (target) {
-      target.textContent = err.msg;
+      target.textContent = humanizeFieldError(field, err);
     }
   });
 }
