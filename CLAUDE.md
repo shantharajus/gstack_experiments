@@ -4,6 +4,13 @@ FastAPI + Pydantic + SQLAlchemy backend, SQLite persistence, vanilla HTML/CSS/JS
 frontend. Local, single-user learning project. See the design doc for details:
 `~/.gstack/projects/Learning/SCIENCE+shantharajus-unknown-design-20260829-123736.md`
 
+## Testing
+
+Run: `venv/Scripts/python.exe -m pytest -v` (from the project root). Test
+directory: `tests/`. Each test gets its own isolated temp SQLite DB via the
+`client` fixture in `tests/conftest.py` — never touches the real
+`accounts.db` (with one known exception tracked in `TODOS.md`).
+
 ## Skill routing
 
 When the user's request matches an available skill, invoke it via the Skill tool. When in doubt, invoke the skill.
