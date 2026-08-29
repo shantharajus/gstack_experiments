@@ -64,50 +64,96 @@ async function apiFetch(path, options) {
   return response;
 }
 
+/**
+ * Parses a response body as JSON, converting a parse failure into the same
+ * visible error banner as a network failure -- instead of an uncaught
+ * exception. Caught by /review's adversarial pass: `response.json()` calls
+ * used to sit outside any try/catch, so a malformed body (server crash
+ * mid-response, proxy interference) would throw with no visible feedback,
+ * exactly the failure class this app otherwise takes care to avoid.
+ */
+async function safeJson(response) {
+  try {
+    return await response.json();
+  } catch (parseError) {
+    showErrorBanner("Server returned an unreadable response.");
+    throw parseError;
+  }
+}
+
+/**
+ * Disables a submit button for the duration of an async action, so a
+ * double-click or repeated Enter can't fire two overlapping requests (a
+ * double-submit could otherwise create two accounts, since duplicate
+ * customers are intentionally allowed and nothing else would catch it).
+ * Always re-enables the button afterward, success or failure.
+ */
+async function withButtonGuard(button, fn) {
+  button.disabled = true;
+  try {
+    await fn();
+  } finally {
+    button.disabled = false;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Create
 // ---------------------------------------------------------------------------
 
 const createForm = document.getElementById("create-form");
-createForm.addEventListener("submit", async (event) => {
+createForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  clearErrorBanner();
-  clearFieldErrors(createForm);
+  withButtonGuard(createForm.querySelector('button[type="submit"]'), async () => {
+    clearErrorBanner();
+    clearFieldErrors(createForm);
 
-  const payload = Object.fromEntries(new FormData(createForm).entries());
+    const payload = Object.fromEntries(new FormData(createForm).entries());
 
-  let response;
-  try {
-    response = await apiFetch("/accounts", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    return; // network error already shown by apiFetch
-  }
+    let response;
+    try {
+      response = await apiFetch("/accounts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      return; // network error already shown by apiFetch
+    }
 
-  if (response.status === 201) {
-    const account = await response.json();
-    createForm.reset();
-    currentAccount = account;
-    renderDetails(account);
-    showView("details");
-    return;
-  }
+    if (response.status === 201) {
+      let account;
+      try {
+        account = await safeJson(response);
+      } catch {
+        return;
+      }
+      createForm.reset();
+      currentAccount = account;
+      renderDetails(account);
+      showView("details");
+      return;
+    }
 
-  if (response.status === 422) {
-    const body = await response.json();
-    showFieldErrors(createForm, body.detail);
-    return;
-  }
+    if (response.status === 422) {
+      const body = await safeJson(response).catch(() => null);
+      if (body) showFieldErrors(createForm, body.detail);
+      return;
+    }
 
-  showErrorBanner(`Unexpected error (${response.status}).`);
+    showErrorBanner(`Unexpected error (${response.status}).`);
+  });
 });
 
 // ---------------------------------------------------------------------------
 // Lookup
 // ---------------------------------------------------------------------------
+
+// Guards against overlapping lookups: if a slow first search resolves after
+// a second, later search, its stale response must not clobber currentAccount
+// (caught by /review's adversarial pass -- a race requiring two rapid,
+// out-of-order-completing searches by the same user).
+let lookupRequestSeq = 0;
 
 const lookupForm = document.getElementById("lookup-form");
 lookupForm.addEventListener("submit", async (event) => {
@@ -115,6 +161,7 @@ lookupForm.addEventListener("submit", async (event) => {
   clearErrorBanner();
   document.getElementById("lookup-not-found").classList.add("hidden");
 
+  const thisRequest = ++lookupRequestSeq;
   const accountNumber = new FormData(lookupForm).get("account_number").trim();
 
   let response;
@@ -124,8 +171,15 @@ lookupForm.addEventListener("submit", async (event) => {
     return;
   }
 
+  if (thisRequest !== lookupRequestSeq) return; // a newer search has since started
+
   if (response.status === 200) {
-    const account = await response.json();
+    let account;
+    try {
+      account = await safeJson(response);
+    } catch {
+      return;
+    }
     currentAccount = account;
     renderDetails(account);
     showView("details");
@@ -167,43 +221,51 @@ document.querySelector('[data-nav="edit"]').addEventListener("click", () => {
   clearFieldErrors(editForm);
 });
 
-editForm.addEventListener("submit", async (event) => {
+editForm.addEventListener("submit", (event) => {
   event.preventDefault();
-  clearErrorBanner();
-  clearFieldErrors(editForm);
+  withButtonGuard(editForm.querySelector('button[type="submit"]'), async () => {
+    clearErrorBanner();
+    clearFieldErrors(editForm);
 
-  const payload = Object.fromEntries(new FormData(editForm).entries());
+    const payload = Object.fromEntries(new FormData(editForm).entries());
 
-  let response;
-  try {
-    response = await apiFetch(`/accounts/${currentAccount.account_number}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-  } catch {
-    return;
-  }
+    let response;
+    try {
+      response = await apiFetch(`/accounts/${currentAccount.account_number}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      return;
+    }
 
-  if (response.status === 200) {
-    currentAccount = await response.json();
-    renderDetails(currentAccount);
-    showView("details");
-    return;
-  }
+    if (response.status === 200) {
+      let updated;
+      try {
+        updated = await safeJson(response);
+      } catch {
+        return;
+      }
+      currentAccount = updated;
+      renderDetails(currentAccount);
+      showView("details");
+      return;
+    }
 
-  if (response.status === 422) {
-    const body = await response.json();
-    showFieldErrors(editForm, body.detail);
-    return;
-  }
+    if (response.status === 422) {
+      const body = await safeJson(response).catch(() => null);
+      if (body) showFieldErrors(editForm, body.detail);
+      return;
+    }
 
-  if (response.status === 404) {
-    showErrorBanner("This account no longer exists.");
-    return;
-  }
+    if (response.status === 404) {
+      showErrorBanner("This account no longer exists.");
+      return;
+    }
 
-  showErrorBanner(`Unexpected error (${response.status}).`);
+    showErrorBanner(`Unexpected error (${response.status}).`);
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -217,28 +279,31 @@ document.querySelector('[data-nav="delete-confirm"]').addEventListener("click", 
     .forEach((el) => (el.textContent = currentAccount[el.dataset.field]));
 });
 
-document.getElementById("confirm-delete-btn").addEventListener("click", async () => {
-  clearErrorBanner();
+const confirmDeleteBtn = document.getElementById("confirm-delete-btn");
+confirmDeleteBtn.addEventListener("click", () => {
+  withButtonGuard(confirmDeleteBtn, async () => {
+    clearErrorBanner();
 
-  let response;
-  try {
-    response = await apiFetch(`/accounts/${currentAccount.account_number}`, {
-      method: "DELETE",
-    });
-  } catch {
-    return;
-  }
+    let response;
+    try {
+      response = await apiFetch(`/accounts/${currentAccount.account_number}`, {
+        method: "DELETE",
+      });
+    } catch {
+      return;
+    }
 
-  if (response.status === 204) {
-    currentAccount = null;
-    showView("lookup");
-    return;
-  }
+    if (response.status === 204) {
+      currentAccount = null;
+      showView("lookup");
+      return;
+    }
 
-  if (response.status === 404) {
-    showErrorBanner("This account was already deleted.");
-    return;
-  }
+    if (response.status === 404) {
+      showErrorBanner("This account was already deleted.");
+      return;
+    }
 
-  showErrorBanner(`Unexpected error (${response.status}).`);
+    showErrorBanner(`Unexpected error (${response.status}).`);
+  });
 });

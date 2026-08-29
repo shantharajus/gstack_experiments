@@ -35,8 +35,15 @@ pip install -r requirements.txt
 > with `CERTIFICATE_VERIFY_FAILED`, your network's TLS-inspecting proxy
 > issues certs Python's default trust store doesn't recognize (curl/browsers
 > trust it via the OS certificate store; Python's `ssl` module doesn't).
-> Add `--trusted-host pypi.org --trusted-host files.pythonhosted.org` to the
-> `pip install` command as a workaround.
+> **Prefer fixing trust properly first:** export your organization's root CA
+> and pass it explicitly, e.g. `pip install --cert /path/to/corporate-ca.pem
+> -r requirements.txt` (ask your IT team for the cert if you don't have it).
+> `--trusted-host pypi.org --trusted-host files.pythonhosted.org` also works,
+> but it disables certificate verification for those hosts entirely — not
+> just for this proxy — on *any* network you run this command from,
+> including ones without a legitimate inspecting proxy. Treat it as a
+> last-resort, network-specific workaround, not something to keep in a
+> shell history or script that runs elsewhere.
 
 ## Run
 
@@ -71,8 +78,11 @@ the same place regardless of your current directory.
 venv/Scripts/python.exe -m pytest -v
 ```
 
-Each test run uses its own temporary SQLite file — the real `accounts.db`
-is never touched by the test suite.
+Each test's actual data is isolated to its own temporary SQLite file — no
+test data ever lands in the real `accounts.db`. One known wrinkle: importing
+the app (which the test suite does) currently also creates/schema-checks the
+real `accounts.db` as a side effect of module import, independent of the
+isolated test data. See `TODOS.md` for the fix.
 
 ## Project structure
 

@@ -8,6 +8,11 @@ from sqlalchemy import Column, Integer, String, Date
 
 from app.database import Base
 
+# Single source of truth for the account-number prefix -- crud.py's parsing
+# regex imports this constant instead of hardcoding "ACC-" independently, so
+# the two can never drift out of sync.
+ACCOUNT_NUMBER_PREFIX = "ACC-"
+
 
 class Account(Base):
     __tablename__ = "accounts"
@@ -35,4 +40,4 @@ class Account(Base):
         "ACC-1000000" once id reaches 1,000,000) rather than truncating,
         so there's no overflow bug to handle.
         """
-        return f"ACC-{self.id:06d}"
+        return f"{ACCOUNT_NUMBER_PREFIX}{self.id:06d}"

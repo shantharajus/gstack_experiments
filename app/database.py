@@ -30,6 +30,16 @@ def _set_sqlite_pragmas(dbapi_connection, connection_record):
     - busy_timeout: the actual fix for "database is locked" -- makes a
       writer wait and retry for up to 5s instead of raising immediately
       when it collides with another in-flight write.
+
+    KNOWN, CONSCIOUSLY-ACCEPTED RISK (flagged during /review's adversarial
+    pass, 2026-08-29): the SQLite version bundled with this project's Python
+    (3.40.1) has a real, publicly-disclosed WAL-reset data-corruption bug
+    (all versions 3.7.0-3.51.2 affected, fixed in 3.44.6/3.50.7/3.51.3+;
+    caused real Tailscale production outages). It requires two+ connections
+    writing/checkpointing at the exact same instant to trigger -- rare for
+    genuinely single-user local usage. Accepted rather than fixed for this
+    learning project; see TODOS.md if this project's data durability ever
+    needs to be trusted for real.
     """
     cursor = dbapi_connection.cursor()
     cursor.execute("PRAGMA journal_mode=WAL")

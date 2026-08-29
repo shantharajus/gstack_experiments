@@ -7,11 +7,17 @@ one job (maintainable-structure learning goal).
 import re
 
 from sqlalchemy.orm import Session
+from sqlalchemy.orm.exc import StaleDataError
 
-from app.models import Account
+from app.models import ACCOUNT_NUMBER_PREFIX, Account
 from app.schemas import AccountCreate, AccountUpdate
 
-_ACCOUNT_NUMBER_RE = re.compile(r"^ACC-(\d+)$")
+# Bounded to 15 digits: comfortably covers SQLite's 64-bit signed integer
+# range (max ~9.2e18, 19 digits) with headroom, while rejecting the
+# unbounded-digit-string input that used to reach SQLite as an
+# arbitrary-precision Python int and raise an unhandled OverflowError
+# (caught by /review's adversarial pass, verified by direct repro).
+_ACCOUNT_NUMBER_RE = re.compile(rf"^{re.escape(ACCOUNT_NUMBER_PREFIX)}(\d{{1,15}})$")
 
 
 def parse_account_number(account_number: str) -> int | None:
@@ -49,14 +55,27 @@ def get_account(db: Session, account_number: str) -> Account | None:
 def update_account(
     db: Session, account_number: str, data: AccountUpdate
 ) -> Account | None:
-    """Partial update -- only fields explicitly supplied are changed."""
+    """Partial update -- only fields explicitly supplied are changed.
+
+    FastAPI runs sync routes in a threadpool, so a concurrent delete can
+    land between the read above and the commit below. That used to surface
+    as an unhandled StaleDataError (500) instead of the 404 a deleted
+    account should produce (caught by /review's adversarial pass, verified
+    by direct repro of two overlapping sessions). Treating it as "not
+    found" is correct either way: the account genuinely isn't there by the
+    time this update would take effect.
+    """
     account = get_account(db, account_number)
     if account is None:
         return None
     updates = data.model_dump(exclude_unset=True)
     for field, value in updates.items():
         setattr(account, field, value)
-    db.commit()
+    try:
+        db.commit()
+    except StaleDataError:
+        db.rollback()
+        return None
     db.refresh(account)
     return account
 
