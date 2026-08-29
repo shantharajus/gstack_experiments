@@ -79,6 +79,14 @@ def test_create_account_city_too_long_rejected(client):
     assert resp.status_code == 422
 
 
+def test_create_account_name_at_max_length_accepted(client):
+    """Boundary case: exactly 100 chars is the accepted edge, not just an
+    arbitrary passing value -- pins the > vs >= distinction the same way
+    the rejected-side test (101 chars) pins the other edge."""
+    resp = create_valid_account(client, name="x" * 100, city="y" * 100)
+    assert resp.status_code == 201
+
+
 def test_create_account_name_and_city_are_trimmed(client):
     resp = create_valid_account(client, name="  Ada Lovelace  ", city="  London  ")
     assert resp.status_code == 201
@@ -204,6 +212,17 @@ def test_get_account_oversized_number_is_not_found(client):
     binding with an unhandled 500, caught by /review's adversarial pass."""
     resp = client.get("/accounts/ACC-99999999999999999999999999")
     assert resp.status_code == 404
+
+
+def test_parse_account_number_15_digits_is_valid():
+    """Boundary case: pins the regex's {1,15} digit cap directly, so a
+    future off-by-one change to the bound is caught here rather than only
+    inferred from the oversized-number test above."""
+    assert crud.parse_account_number("ACC-" + "9" * 15) == int("9" * 15)
+
+
+def test_parse_account_number_16_digits_is_rejected():
+    assert crud.parse_account_number("ACC-" + "9" * 16) is None
 
 
 def test_update_after_concurrent_delete_returns_none_not_stale_data_error():

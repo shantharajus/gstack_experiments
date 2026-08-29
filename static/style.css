@@ -32,7 +32,7 @@ nav button {
 form label {
   display: block;
   margin-bottom: 1rem;
-  font-size: 0.9rem;
+  font-size: 1rem;
   color: #444;
 }
 
@@ -47,8 +47,9 @@ form input {
 }
 
 button {
-  padding: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
   font-size: 0.95rem;
+  min-height: 44px;
   border: 1px solid #333;
   border-radius: 4px;
   background: #1a1a1a;
@@ -66,7 +67,7 @@ button:hover { opacity: 0.85; }
 .field-error {
   display: block;
   color: #b00020;
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   margin-top: 0.25rem;
   min-height: 1em;
 }
@@ -81,5 +82,5 @@ button:hover { opacity: 0.85; }
 }
 
 dl { margin: 0 0 1.5rem; }
-dt { font-size: 0.8rem; color: #666; margin-top: 0.75rem; }
+dt { font-size: 0.875rem; color: #666; margin-top: 0.75rem; }
 dd { margin: 0; font-size: 1.05rem; }
