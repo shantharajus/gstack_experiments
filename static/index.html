@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account Manager</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>Account Manager</h1>
+    <nav>
+      <button data-nav="create">New Account</button>
+      <button data-nav="lookup">Find Account</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Global error banner: used specifically for network-level failures
+         (backend unreachable) -- distinct from field-level validation
+         errors, which render inline on the relevant form. -->
+    <div id="error-banner" class="error-banner hidden" role="alert"></div>
+
+    <!-- View: create -->
+    <section id="view-create" class="view">
+      <h2>Create Account</h2>
+      <form id="create-form" novalidate>
+        <label>
+          Name
+          <input type="text" name="name" required />
+          <span class="field-error" data-error-for="name"></span>
+        </label>
+        <label>
+          Date of birth
+          <input type="date" name="dob" required />
+          <span class="field-error" data-error-for="dob"></span>
+        </label>
+        <label>
+          City
+          <input type="text" name="city" required />
+          <span class="field-error" data-error-for="city"></span>
+        </label>
+        <button type="submit">Create</button>
+      </form>
+    </section>
+
+    <!-- View: lookup -->
+    <section id="view-lookup" class="view hidden">
+      <h2>Find Account</h2>
+      <form id="lookup-form" novalidate>
+        <label>
+          Account number
+          <input type="text" name="account_number" placeholder="ACC-000001" required />
+        </label>
+        <button type="submit">Search</button>
+      </form>
+      <p id="lookup-not-found" class="hidden">No account found with that number.</p>
+    </section>
+
+    <!-- View: details -->
+    <section id="view-details" class="view hidden">
+      <h2>Account Details</h2>
+      <dl>
+        <dt>Account number</dt><dd data-field="account_number"></dd>
+        <dt>Name</dt><dd data-field="name"></dd>
+        <dt>Date of birth</dt><dd data-field="dob"></dd>
+        <dt>City</dt><dd data-field="city"></dd>
+      </dl>
+      <button data-nav="edit">Edit</button>
+      <button data-nav="delete-confirm" class="danger">Delete</button>
+    </section>
+
+    <!-- View: edit -->
+    <section id="view-edit" class="view hidden">
+      <h2>Edit Account</h2>
+      <p>Account number: <strong data-field="account_number"></strong> (not editable)</p>
+      <form id="edit-form" novalidate>
+        <label>
+          Name
+          <input type="text" name="name" required />
+          <span class="field-error" data-error-for="name"></span>
+        </label>
+        <label>
+          Date of birth
+          <input type="date" name="dob" required />
+          <span class="field-error" data-error-for="dob"></span>
+        </label>
+        <label>
+          City
+          <input type="text" name="city" required />
+          <span class="field-error" data-error-for="city"></span>
+        </label>
+        <button type="submit">Save</button>
+      </form>
+    </section>
+
+    <!-- View: delete confirmation -->
+    <section id="view-delete-confirm" class="view hidden">
+      <h2>Delete Account</h2>
+      <p>Are you sure you want to delete account <strong data-field="account_number"></strong>?
+         This cannot be undone.</p>
+      <button id="confirm-delete-btn" class="danger">Yes, delete</button>
+      <button data-nav="details">Cancel</button>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>

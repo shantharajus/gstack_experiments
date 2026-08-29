@@ -2,4 +2,6 @@ venv/
 __pycache__/
 *.pyc
 accounts.db
+accounts.db-shm
+accounts.db-wal
 .pytest_cache/

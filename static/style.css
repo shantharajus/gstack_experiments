@@ -1,0 +1,85 @@
+* { box-sizing: border-box; }
+
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  max-width: 480px;
+  margin: 2rem auto;
+  padding: 0 1rem;
+  color: #1a1a1a;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+h1 { font-size: 1.25rem; margin: 0; }
+
+nav button {
+  margin-left: 0.5rem;
+}
+
+.hidden { display: none !important; }
+
+.view {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 1.5rem;
+}
+
+form label {
+  display: block;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+  color: #444;
+}
+
+form input {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  padding: 0.5rem;
+  font-size: 1rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+}
+
+button {
+  padding: 0.5rem 1rem;
+  font-size: 0.95rem;
+  border: 1px solid #333;
+  border-radius: 4px;
+  background: #1a1a1a;
+  color: #fff;
+  cursor: pointer;
+}
+
+button.danger {
+  background: #b00020;
+  border-color: #b00020;
+}
+
+button:hover { opacity: 0.85; }
+
+.field-error {
+  display: block;
+  color: #b00020;
+  font-size: 0.8rem;
+  margin-top: 0.25rem;
+  min-height: 1em;
+}
+
+.error-banner {
+  background: #fdecea;
+  border: 1px solid #b00020;
+  color: #b00020;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  margin-bottom: 1rem;
+}
+
+dl { margin: 0 0 1.5rem; }
+dt { font-size: 0.8rem; color: #666; margin-top: 0.75rem; }
+dd { margin: 0; font-size: 1.05rem; }
